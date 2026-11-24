@@ -1,67 +1,113 @@
-#include<iostream>
-#include<vector>
-#include<string>
+#include <iostream>
 using namespace std;
 
-struct Node{
-    char ch;
-    int freq;
-    Node *left;
-    Node *right;
-    Node(char c,int f,Node*l=nullptr,Node*r=nullptr)
-    :ch(c),freq(f),left(l),right(r){}
+// 1. Linked List (containers) 
+struct Container {
+    int id;
+    int weight;
+    Container* next;
 };
 
-int findMinidx(vector<Node*>&nodes){
-    int min=0;
-    for(int i=0;i<nodes.size();i++){
-        if(nodes[i]->freq<nodes[min]->freq){
-            min=i;
+Container* head = NULL;
+Container* tail = NULL;
+
+void addContainer(int id, int w) {
+    Container* n = new Container;
+    n->id = id;
+    n->weight = w;
+    n->next = NULL;
+
+    if (head == NULL) {
+        head = n;
+        tail = n;
+    } else {
+        tail->next = n;
+        tail = n;
+    }
+}
+
+// 2. Queue (trucks) 
+int q[20];
+int qFront = 0, qRear = 0;
+
+void enqueue(int x) { q[qRear] = x; qRear++; }
+int dequeue()       { int x = q[qFront]; qFront++; return x; }
+
+/*  3. Backtracking  */
+int T;               
+int remaining[20];    
+int load[20][50];    
+int cnt[20];         
+
+bool solve(Container* curr, int restWeight) {
+
+    if (curr == NULL) return true;
+
+    // PRUNING 2: 
+    int totalSpace = 0;
+    for (int t = 0; t < T; t++) totalSpace += remaining[t];
+    if (restWeight > totalSpace) return false;
+
+    // try every truck
+    for (int t = 0; t < T; t++) {
+
+        // PRUNING 1:
+        if (remaining[t] < curr->weight) continue;
+
+        remaining[t] -= curr->weight;
+        load[t][cnt[t]] = curr->id;
+        cnt[t]++;
+
+        // RECURSE:
+        if (solve(curr->next, restWeight - curr->weight))
+            return true;
+
+        // UNDO: 
+        cnt[t]--;
+        remaining[t] += curr->weight;
+    }
+
+    return false;   
+}
+
+/* ---------- 4. main ---------- */
+int main() {
+    int W, C;
+    cout << "Truck capacity W: ";
+    cin >> W;
+    cout << "Number of trucks: ";
+    cin >> T;
+    cout << "Number of containers: ";
+    cin >> C;
+
+
+    for (int i = 0; i < T; i++) enqueue(W);
+
+
+    int total = 0;
+    for (int i = 0; i < C; i++) {
+        int id, w;
+        cout << "Container " << i + 1 << " (id weight): ";
+        cin >> id >> w;
+        addContainer(id, w);
+        total += w;
+    }
+
+
+    for (int t = 0; t < T; t++) {
+        remaining[t] = dequeue();
+        cnt[t] = 0;
+    }
+
+    if (solve(head, total)) {
+        for (int t = 0; t < T; t++) {
+            cout << "Truck " << t + 1 << ": ";
+            for (int k = 0; k < cnt[t]; k++)
+                cout << load[t][k] << " ";
+            cout << endl;
         }
+    } else {
+        cout << "Insufficient truck capacity." << endl;
     }
-    return min;
-}
-
-Node* buildTree(vector<Node*>&nodes){
-    while(nodes.size()>1){
-    int i=findMinidx(nodes);
-    Node *left=nodes[i];
-    nodes.erase(nodes.begin()+i);
-    int j=findMinidx(nodes);
-    Node *right=nodes[j];
-    nodes.erase(nodes.begin()+j);
-    nodes.push_back(new Node('\0',left->freq+right->freq,left,right));
-    }
-return nodes[0];
-}
-void preorder(Node*root,string current,vector<string>&ans){
-    if(root==nullptr) return;
-    if(root->left==nullptr && root->right==nullptr){
-        ans.push_back(current);
-        return;
-    }
-    preorder(root->left,current+'0',ans);
-    preorder(root->right,current+'1',ans);
-}
-
-
-
-int main(){
-    string s="abcdef";
-    vector<int> f={5,9,12,13,16,45};
-    int n=s.size();
-    vector <Node*> nodes;
-    for(int i=0;i<n;i++){
-        nodes.push_back(new Node(s[i],f[i]));
-    }
-    Node*root=buildTree(nodes);
-    vector<string> ans;
-    if(n==1) ans.push_back("0");
-    else preorder(root,"",ans);
-
-    for(string c: ans) cout<<c<<" ";
-    cout<<endl;
-
     return 0;
-
 }

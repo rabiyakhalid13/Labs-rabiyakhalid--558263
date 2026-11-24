@@ -1,68 +1,77 @@
 #include <iostream>
-#include <vector>
-#include <queue>
 using namespace std;
 
-struct ListNode {
-    int val;
-    ListNode* next;
-    ListNode(int x) : val(x), next(nullptr) {}
-};
+int S, T, K, M;          // S = start value, T = target, K = max operations, M = overflow bound
+int n;                   // number of allowed operations
+char opType[10];         // operation type: + - * /
+int opVal[10];           // operation operand (the number)
 
-struct Compare {
-    bool operator()(ListNode* a, ListNode* b) {
-        return a->val > b->val;
-    }
-};
+/* ---------- Operation Stack ---------- */
+// Stores the INDEX of each chosen operation
+int stk[50];
+int top = 0;
+void push(int x) { stk[top] = x; top++; }
+void pop()       { top--; }
 
-ListNode* mergeKLists(vector<ListNode*>& lists) {
-    priority_queue<ListNode*, vector<ListNode*>, Compare> pq;
-
-    for (ListNode* head : lists)
-        if (head != nullptr)
-            pq.push(head);
-
-    ListNode dummy(0);
-    ListNode* tail = &dummy;
-
-    while (!pq.empty()) {
-        ListNode* smallest = pq.top();
-        pq.pop();
-
-        tail->next = smallest;
-        tail = smallest;
-
-        if (smallest->next != nullptr)
-            pq.push(smallest->next);
-    }
-
-    return dummy.next;
+// Apply operation number i to the given value and return the result
+int applyOp(int value, int i) {
+    if (opType[i] == '+') return value + opVal[i];
+    if (opType[i] == '-') return value - opVal[i];
+    if (opType[i] == '*') return value * opVal[i];
+    return value / opVal[i];     // '/' (integer division)
 }
 
-ListNode* makeList(vector<int> v) {
-    ListNode dummy(0);
-    ListNode* tail = &dummy;
-    for (int x : v) {
-        tail->next = new ListNode(x);
-        tail = tail->next;
-    }
-    return dummy.next;
-}
+int found = 0;   // number of valid sequences found so far
 
-void printList(ListNode* head) {
-    for (ListNode* p = head; p != nullptr; p = p->next)
-        cout << p->val << " ";
+// Print the sequence currently stored in the stack
+void printSequence() {
+    found++;
+    cout << "Sequence " << found << ": " << S;
+    int value = S;
+    for (int k = 0; k < top; k++) {
+        int i = stk[k];
+        value = applyOp(value, i);
+        cout << " -> " << opType[i] << opVal[i] << " -> " << value;
+    }
     cout << endl;
 }
 
+/* ---------- Backtracking ---------- */
+void solve(int value, int used) {
+
+    // Solution found: print it, but do NOT return,
+    // because longer sequences may also reach T
+    if (value == T) printSequence();
+
+    // Operation budget exhausted: stop going deeper
+    if (used == K) return;
+
+    // Try every allowed operation
+    for (int i = 0; i < n; i++) {
+        int next = applyOp(value, i);
+
+        // PRUNING: skip if the value becomes negative or exceeds the overflow bound
+        if (next < 0 || next > M) continue;
+
+        push(i);                    // MAKE: push the chosen operation
+        solve(next, used + 1);      // RECURSE: continue with the new value
+        pop();                      // UNDO: pop the operation (backtrack)
+    }
+}
+
 int main() {
-    vector<ListNode*> lists;
-    lists.push_back(makeList({1, 4, 5}));
-    lists.push_back(makeList({1, 3, 4}));
-    lists.push_back(makeList({2, 6}));
+    cout << "Start S, Target T, Max ops K, Overflow M: ";
+    cin >> S >> T >> K >> M;
 
-    ListNode* result = mergeKLists(lists);
-    printList(result);
+    cout << "Number of operations: ";
+    cin >> n;
+    for (int i = 0; i < n; i++) {
+        cout << "Operation " << i + 1 << " (type number, e.g. + 3): ";
+        cin >> opType[i] >> opVal[i];
+    }
 
+    solve(S, 0);
+
+    if (found == 0) cout << "No valid sequence." << endl;
     return 0;
 }
